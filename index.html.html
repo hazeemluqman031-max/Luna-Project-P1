@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Luna AI — Personal Companion</title>
+  <style>
+    :root {
+      --bg: #0c1018;
+      --panel: #141b29;
+      --panel-2: #1a2336;
+      --border: #25324b;
+      --text: #e8eef8;
+      --muted: #93a4be;
+      --accent: #8b5cf6;
+      --accent-hover: #7c3aed;
+      --accent-soft: rgba(139, 92, 246, 0.16);
+      --accent-glow: #a78bfa;
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.16);
+      --ok: #22c55e;
+    }
+
+    body[data-theme="blue"] {
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --accent-glow: #60a5fa;
+    }
+
+    body[data-theme="cyan"] {
+      --accent: #06b6d4;
+      --accent-hover: #0891b2;
+      --accent-soft: rgba(6, 182, 212, 0.16);
+      --accent-glow: #22d3ee;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 15% 10%, var(--accent-soft), transparent 40%), var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 265px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .brand { font-size: 21px; font-weight: 800; color: var(--accent-glow); letter-spacing: 0.4px; }
+    .brand-sub { font-size: 12px; color: var(--muted); margin-top: -6px; }
+
+    .btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn:hover { border-color: var(--accent-glow); background: #222e46; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn-danger { background: var(--danger-soft); border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+
+    .history-label { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-top: 4px; }
+
+    .history-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-right: 2px;
+    }
+
+    .history-item {
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: #0f1522;
+      border: 1px solid transparent;
+      cursor: pointer;
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .history-item:hover { border-color: var(--border); }
+    .history-item.active { background: var(--accent-soft); border-color: var(--accent-glow); }
+    .history-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+
+    .nav-stack { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--border); padding-top: 10px; }
+    .nav-btn { justify-content: flex-start; }
+    .nav-btn.active { background: var(--accent-soft); border-color: var(--accent-glow); color: #fff; }
+
+    /* Main Column */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .topbar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+    }
+
+    .view { display: none; flex: 1; flex-direction: column; gap: 12px; min-height: 0; }
+    .view.active { display: flex; }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    /* Chat */
+    .chat-log {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 4px;
+      min-height: 260px;
+    }
+
+    .msg-row { display: flex; flex-direction: column; max-width: 78%; }
+    .msg-row.user { align-self: flex-end; }
+    .msg-row.assistant { align-self: flex-start; }
+
+    .msg-meta { font-size: 11px; color: var(--muted); margin-bottom: 3px; padding: 0 4px; }
+    .msg-row.user .msg-meta { text-align: right; }
+
+    .msg-bubble {
+      padding: 10px 14px;
+      border-radius: 13px;
+      font-size: 14px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+    }
+
+    .msg-row.user .msg-bubble {
+      background: var(--accent-soft);
+      border-color: var(--accent-glow);
+    }
+
+    .thinking { font-size: 12.5px; color: var(--accent-glow); min-height: 18px; }
+
+    textarea, input, select {
+      width: 100%;
+      background: #0d131f;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 13.5px;
+      font-family: inherit;
+    }
+
+    textarea:focus, input:focus, select:focus {
+      outline: none;
+      border-color: var(--accent-glow);
+    }
+
+    textarea { resize: vertical; min-height: 64px; }
+
+    .composer-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    /* Status bar */
+    .statusbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 14px;
+    }
+
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--ok); }
+    .dot.warn { background: #f59e0b; }
+
+    /* Forms & Table */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+    .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+    th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+    th { background: #0f1522; color: var(--muted); font-size: 12px; }
+
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--accent-glow);
+      padding: 10px 15px;
+      border-radius: 11px;
+      font-size: 12.5px;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: 0.2s ease;
+      pointer-events: none;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 820px) {
+      .topbar { display: flex; }
+      .sidebar {
+        position: fixed;
+        top: 0; left: 0; bottom: 0;
+        z-index: 40;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+      }
+      .sidebar.open { transform: translateX(0); }
+      .grid-2 { grid-template-columns: 1fr; }
+      .msg-row { max-width: 92%; }
+    }
+  </style>
+</head>
+<body data-theme="purple">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">LUNA AI</div>
+    <div class="brand-sub">Web Companion Edition</div>
+
+    <button class="btn btn-primary" id="newChatBtn">+ New Conversation</button>
+    <div class="history-label">Chat History</div>
+    <div class="history-list" id="historyList"></div>
+
+    <div class="nav-stack">
+      <button class="btn nav-btn active" data-view="chat">Chat</button>
+      <button class="btn nav-btn" data-view="memories">Memories</button>
+      <button class="btn nav-btn" data-view="settings">Settings</button>
+      <button class="btn nav-btn" data-view="about">About Luna</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <strong>LUNA AI</strong>
+      <button class="btn btn-sm" id="menuToggleBtn">Menu</button>
+    </div>
+
+    <!-- CHAT VIEW -->
+    <section class="view active" id="view-chat">
+      <div class="chat-log card" id="chatLog"></div>
+      <div class="thinking" id="thinkingIndicator"></div>
+
+      <div class="card">
+        <textarea id="promptInput" placeholder="Talk to Luna... (Press Enter to send, Shift+Enter for new line)"></textarea>
+        <div class="composer-actions">
+          <div class="btn-group">
+            <button class="btn" id="micBtn">Mic</button>
+            <button class="btn" id="muteBtn">Voice: On</button>
+            <button class="btn btn-danger" id="stopBtn" disabled>Stop</button>
+          </div>
+          <button class="btn btn-primary" id="sendBtn">Send</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- MEMORIES VIEW -->
+    <section class="view" id="view-memories">
+      <div class="card">
+        <h2 style="margin-bottom: 10px;">Long-Term Memory</h2>
+        <div class="grid-2">
+          <div class="field">
+            <label for="memCategory">Category</label>
+            <select id="memCategory">
+              <option value="profile">profile</option>
+              <option value="preference">preference</option>
+              <option value="interest">interest</option>
+              <option value="project">project</option>
+              <option value="important">important</option>
+              <option value="topic">topic</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="memKey">Key</label>
+            <input id="memKey" type="text" placeholder="e.g., nickname, favourite_game, current_project" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="memValue">Value</label>
+          <input id="memValue" type="text" placeholder="e.g., Alex or Red Dead Redemption 2" />
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-primary btn-sm" id="saveMemBtn">Save Memory</button>
+          <button class="btn btn-sm" id="clearMemFormBtn">Clear Form</button>
+        </div>
+
+        <table>
+          <thead>
+            <tr><th>Category</th><th>Key</th><th>Value</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="memTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SETTINGS VIEW -->
+    <section class="view" id="view-settings">
+      <div class="card">
+        <h2 style="margin-bottom: 10px;">Settings</h2>
+        <div class="grid-2">
+          <div class="field">
+            <label for="providerSelect">AI Provider</label>
+            <select id="providerSelect">
+              <option value="gemini">Gemini API</option>
+              <option value="openai_compatible">OpenAI-Compatible Endpoint</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="modelInput">Model Name</label>
+            <input id="modelInput" type="text" value="gemini-2.5-flash" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="apiKeyInput">API Key (stored locally in your browser)</label>
+          <input id="apiKeyInput" type="password" placeholder="Paste your API key here..." />
+        </div>
+
+        <div class="field" id="baseUrlField" style="display:none;">
+          <label for="baseUrlInput">OpenAI-Compatible Base URL</label>
+          <input id="baseUrlInput" type="text" value="https://api.openai.com/v1" />
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="personalitySelect">Personality Style</label>
+            <select id="personalitySelect">
+              <option value="friendly">Friendly &amp; Playful</option>
+              <option value="concise">Concise &amp; Direct</option>
+              <option value="technical">Technical &amp; Structured</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="themeSelect">Accent Theme</label>
+            <select id="themeSelect">
+              <option value="purple">Purple</option>
+              <option value="blue">Blue</option>
+              <option value="cyan">Cyan</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="rateInput">Speech Speed (0.5 – 1.8)</label>
+            <input id="rateInput" type="number" step="0.1" min="0.5" max="1.8" value="1.0" />
+          </div>
+          <div class="field">
+            <label for="idleSecondsInput">Idle Check-In Seconds (0 = Off)</label>
+            <input id="idleSecondsInput" type="number" min="0" max="3600" value="180" />
+          </div>
+        </div>
+
+        <div class="btn-group" style="margin-top: 8px;">
+          <button class="btn btn-primary" id="saveSettingsBtn">Save Settings</button>
+          <button class="btn" id="exportJsonBtn">Export JSON Backup</button>
+          <button class="btn btn-danger" id="clearHistoryBtn">Clear Chat History</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABOUT VIEW -->
+    <section class="view" id="view-about">
+      <div class="card">
+        <h2 style="margin-bottom: 8px;">About Luna AI</h2>
+        <p style="color: var(--muted); line-height: 1.6;">
+          Luna AI is a personal companion interface running in your browser via <code>localStorage</code>,
+          the Web Speech API (microphone input &amp; voice output), and configurable AI endpoints.
+          Safe built-in prompts like <strong>time</strong>, <strong>date</strong>, and <strong>open github</strong> /
+          <strong>open youtube</strong> work locally; arbitrary system commands are not executed in the browser.
+        </p>
+      </div>
+    </section>
+
+    <div class="statusbar">
+      <div><span class="dot" id="aiDot"></span><span id="aiStatusText">AI: Checking key...</span></div>
+      <div id="micStatusText">Mic: Browser Web Speech</div>
+      <div id="voiceStatusText">Voice: Ready</div>
+      <div id="modelStatusText">Model: gemini-2.5-flash</div>
+    </div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "luna_ai_web_state_v1";
+
+    function uid(p) {
+      return `${p}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function nowTime() {
+      return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function defaultState() {
+      const firstId = uid("conv");
+      return {
+        settings: {
+          provider: "gemini",
+          model: "gemini-2.5-flash",
+          apiKey: "",
+          baseUrl: "https://api.openai.com/v1",
+          personality: "friendly",
+          theme: "purple",
+          rate: 1.0,
+          muted: false,
+          idleSeconds: 180
+        },
+        memories: [],
+        conversations: [
+          {
+            id: firstId,
+            title: "New Chat",
+            messages: [
+              {
+                role: "assistant",
+                content: "Hey! I'm Luna. Ask me anything, share a project or nickname you want me to remember, or tap Mic to talk.",
+                time: nowTime()
+              }
+            ]
+          }
+        ],
+        activeConvId: firstId
+      };
+    }
+
+    let state = loadState();
+    let abortController = null;
+    let recognition = null;
+    let isListening = false;
+    let editMemoryId = null;
+    let idleSec = 0;
+    let idleSent = false;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        return {
+          ...defaultState(),
+          ...parsed,
+          settings: { ...defaultState().settings, ...(parsed.settings || {}) }
+        };
+      } catch {
+        return defaultState();
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      updateStatusBar();
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => t.classList.remove("show"), 2500);
+    }
+
+    function currentConv() {
+      return state.conversations.find(c => c.id === state.activeConvId) || state.conversations[0];
+    }
+
+    // Navigation & Theme
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.view;
+        document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b === btn));
+        document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === `view-${target}`));
+        document.getElementById("sidebar").classList.remove("open");
+        if (target === "memories") renderMemories();
+        if (target === "settings") fillSettingsForm();
+      });
+    });
+
+    document.getElementById("menuToggleBtn").addEventListener("click", () => {
+      document.getElementById("sidebar").classList.toggle("open");
+    });
+
+    function applyTheme() {
+      document.body.dataset.theme = state.settings.theme || "purple";
+    }
+
+    // Chat Rendering & History
+    function renderHistory() {
+      const box = document.getElementById("historyList");
+      box.innerHTML = "";
+      state.conversations.forEach(conv => {
+        const div = document.createElement("div");
+        div.className = `history-item ${conv.id === state.activeConvId ? "active" : ""}`;
+        const span = document.createElement("span");
+        span.className = "history-title";
+        span.textContent = conv.title || "New Chat";
+        span.addEventListener("click", () => {
+          state.activeConvId = conv.id;
+          saveState();
+          renderHistory();
+          renderMessages();
+        });
+        div.appendChild(span);
+        box.appendChild(div);
+      });
+    }
+
+    function renderMessages() {
+      const log = document.getElementById("chatLog");
+      log.innerHTML = "";
+      const conv = currentConv();
+      (conv?.messages || []).forEach(m => {
+        const row = document.createElement("div");
+        row.className = `msg-row ${m.role}`;
+        const meta = document.createElement("div");
+        meta.className = "msg-meta";
+        meta.textContent = `${m.role === "user" ? "You" : "Luna"} • ${m.time || ""}`;
+        const bubble = document.createElement("div");
+        bubble.className = "msg-bubble";
+        bubble.textContent = m.content;
+        row.appendChild(meta);
+        row.appendChild(bubble);
+        log.appendChild(row);
+      });
+      log.scrollTop = log.scrollHeight;
+    }
+
+    document.getElementById("newChatBtn").addEventListener("click", () => {
+      const newConv = { id: uid("conv"), title: "New Chat", messages: [] };
+      state.conversations.unshift(newConv);
+      state.activeConvId = newConv.id;
+      saveState();
+      renderHistory();
+      renderMessages();
+    });
+
+    // Safe built-in commands
+    function trySafeCommand(text) {
+      const low = text.toLowerCase().trim();
+      if (/\b(what time|current time)\b/.test(low)) {
+        return `Current time: ${new Date().toLocaleTimeString()}`;
+      }
+      if (/\b(what date|today's date|date today)\b/.test(low)) {
+        return `Today's date: ${new Date().toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" })}`;
+      }
+      const links = {
+        github: "https://github.com",
+        youtube: "https://www.youtube.com",
+        wikipedia: "https://www.wikipedia.org"
+      };
+      for (const [k, url] of Object.entries(links)) {
+        if (new RegExp(`\\b(open|go to)\\s+${k}\\b`).test(low)) {
+          window.open(url, "_blank", "noopener,noreferrer");
+          return `Opened ${url} in a new tab.`;
+        }
+      }
+      return null;
+    }
+
+    // Memory extraction & retrieval
+    function extractAndStoreMemories(text) {
+      const patterns = [
+        { re: /\b(?:my name is|call me)\s+([A-Za-z0-9_-]{2,25})\b/i, cat: "profile", key: "name" },
+        { re: /\b(?:my favourite game is|my favorite game is)\s+([^\n.!?]{2,60})/i, cat: "preference", key: "favourite_game" },
+        { re: /\b(?:my favourite food is|my favorite food is)\s+([^\n.!?]{2,60})/i, cat: "preference", key: "favourite_food" },
+        { re: /\b(?:i am working on|my current project is)\s+([^\n.!?]{3,80})/i, cat: "project", key: "current_project" },
+        { re: /\bremember that\s+([^\n.]{3,120})/i, cat: "important", key: "user_note" }
+      ];
+      patterns.forEach(({ re, cat, key }) => {
+        const m = text.match(re);
+        if (m && m[1]) {
+          const val = m[1].trim();
+          const existing = state.memories.find(x => x.category === cat && x.key === key);
+          if (existing) existing.value = val;
+          else state.memories.push({ id: uid("mem"), category: cat, key, value: val });
+        }
+      });
+    }
+
+    function buildSystemPrompt() {
+      const nickOrName = state.memories.find(m => m.key === "name")?.value || "";
+      const styleMap = {
+        friendly: "Friendly, intelligent, slightly playful companion tone.",
+        concise: "Friendly and concise, giving clear answers quickly.",
+        technical: "Clear, structured, and helpful on coding and technical topics."
+      };
+      const memText = state.memories.length
+        ? state.memories.map(m => `- [${m.category}] ${m.key}: ${m.value}`).join("\n")
+        : "- None yet.";
+
+      return [
+        "You are Luna, a helpful personal AI companion.",
+        nickOrName ? `The user's name is ${nickOrName}.` : "",
+        styleMap[state.settings.personality] || styleMap.friendly,
+        "Be honest when you don't know something. Never pretend to execute local OS commands.",
+        "Saved memories:\n" + memText
+      ].filter(Boolean).join("\n");
+    }
+
+    async function callAI(userText, history, signal) {
+      const { provider, model, apiKey, baseUrl } = state.settings;
+      if (!apiKey) {
+        throw new Error("No API key set. Open Settings and paste your API key.");
+      }
+      const sys = buildSystemPrompt();
+
+      if (provider === "openai_compatible") {
+        const url = baseUrl.replace(/\/+$/, "") + "/chat/completions";
+        const messages = [
+          { role: "system", content: sys },
+          ...history.map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content })),
+          { role: "user", content: userText }
+        ];
+        const res = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({ model: model || "gpt-4o-mini", messages, temperature: 0.7 }),
+          signal
+        });
+        if (!res.ok) throw new Error(`API error (${res.status})`);
+        const data = await res.json();
+        return (data.choices?.[0]?.message?.content || "").trim() || "Empty response received.";
+      }
+
+      // Default: Gemini REST API
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model || "gemini-2.5-flash")}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const contents = [
+        ...history.map(m => ({
+          role: m.role === "assistant" ? "model" : "user",
+          parts: [{ text: m.content }]
+        })),
+        { role: "user", parts: [{ text: userText }] }
+      ];
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: sys }] },
+          contents,
+          generationConfig: { temperature: 0.7 }
+        }),
+        signal
+      });
+      if (!res.ok) {
+        const errBody = await res.text().catch(() => "");
+        throw new Error(`Gemini API error (${res.status}): ${errBody.slice(0, 140)}`);
+      }
+      const data = await res.json();
+      return (data.candidates?.[0]?.content?.parts?.[0]?.text || "").trim() || "Empty response received.";
+    }
+
+    // Text-to-speech (prevents duplicate speech)
+    let lastSpoken = "";
+    function speakText(text) {
+      if (state.settings.muted || !("speechSynthesis" in window)) return;
+      const clean = text.trim();
+      if (!clean) return;
+      if (window.speechSynthesis.speaking && clean === lastSpoken) return;
+      window.speechSynthesis.cancel();
+      lastSpoken = clean;
+      const utter = new SpeechSynthesisUtterance(clean);
+      utter.rate = Number(state.settings.rate) || 1.0;
+      window.speechSynthesis.speak(utter);
+    }
+
+    function stopSpeech() {
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      lastSpoken = "";
+    }
+
+    // Send message flow
+    async function sendMessage(rawText) {
+      const text = (rawText || "").trim();
+      if (!text || abortController) return;
+
+      idleSec = 0;
+      idleSent = false;
+
+      const conv = currentConv();
+      conv.messages.push({ role: "user", content: text, time: nowTime() });
+      if (conv.title === "New Chat") {
+        conv.title = text.slice(0, 40);
+      }
+      extractAndStoreMemories(text);
+      saveState();
+      renderHistory();
+      renderMessages();
+
+      const cmdReply = trySafeCommand(text);
+      if (cmdReply) {
+        conv.messages.push({ role: "assistant", content: cmdReply, time: nowTime() });
+        saveState();
+        renderMessages();
+        speakText(cmdReply);
+        return;
+      }
+
+      abortController = new AbortController();
+      document.getElementById("sendBtn").disabled = true;
+      document.getElementById("stopBtn").disabled = false;
+      document.getElementById("thinkingIndicator").textContent = "Luna is thinking...";
+
+      try {
+        const prior = conv.messages.slice(0, -1).slice(-16);
+        const reply = await callAI(text, prior, abortController.signal);
+        conv.messages.push({ role: "assistant", content: reply, time: nowTime() });
+        saveState();
+        renderMessages();
+        speakText(reply);
+      } catch (err) {
+        const msg = err.name === "AbortError"
+          ? "Response generation stopped."
+          : `Couldn't reach AI right now: ${err.message}`;
+        conv.messages.push({ role: "assistant", content: msg, time: nowTime() });
+        saveState();
+        renderMessages();
+      } finally {
+        abortController = null;
+        document.getElementById("sendBtn").disabled = false;
+        document.getElementById("stopBtn").disabled = isListening;
+        document.getElementById("thinkingIndicator").textContent = "";
+      }
+    }
+
+    document.getElementById("sendBtn").addEventListener("click", () => {
+      const inp = document.getElementById("promptInput");
+      const val = inp.value;
+      inp.value = "";
+      sendMessage(val);
+    });
+
+    document.getElementById("promptInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        document.getElementById("sendBtn").click();
+      }
+    });
+
+    document.getElementById("stopBtn").addEventListener("click", () => {
+      if (abortController) abortController.abort();
+      if (recognition && isListening) recognition.stop();
+      stopSpeech();
+    });
+
+    document.getElementById("muteBtn").addEventListener("click", () => {
+      state.settings.muted = !state.settings.muted;
+      if (state.settings.muted) stopSpeech();
+      document.getElementById("muteBtn").textContent = state.settings.muted ? "Voice: Muted" : "Voice: On";
+      saveState();
+    });
+
+    // Browser Microphone Speech Recognition
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    document.getElementById("micBtn").addEventListener("click", () => {
+      if (!SpeechRec) {
+        showToast("Speech recognition is not supported in this browser. Try Chrome or Edge.");
+        return;
+      }
+      if (isListening && recognition) {
+        recognition.stop();
+        return;
+      }
+      recognition = new SpeechRec();
+      recognition.lang = "en-US";
+      recognition.interimResults = false;
+
+      recognition.onstart = () => {
+        isListening = true;
+        document.getElementById("micBtn").textContent = "Listening...";
+        document.getElementById("stopBtn").disabled = false;
+        document.getElementById("thinkingIndicator").textContent = "Listening to your microphone...";
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = event.results?.[0]?.[0]?.transcript || "";
+        if (transcript) {
+          document.getElementById("promptInput").value = transcript;
+          sendMessage(transcript);
+        }
+      };
+
+      recognition.onerror = (event) => {
+        showToast(`Mic error: ${event.error || "permission or audio issue"}`);
+      };
+
+      recognition.onend = () => {
+        isListening = false;
+        document.getElementById("micBtn").textContent = "Mic";
+        document.getElementById("stopBtn").disabled = !abortController;
+        if (!abortController) document.getElementById("thinkingIndicator").textContent = "";
+      };
+
+      try {
+        recognition.start();
+      } catch (e) {
+        showToast(`Could not start microphone: ${e.message}`);
+      }
+    });
+
+    // Memories CRUD
+    function renderMemories() {
+      const tbody = document.getElementById("memTableBody");
+      tbody.innerHTML = "";
+      state.memories.forEach(m => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${m.category}</td><td>${m.key}</td><td>${m.value}</td><td></td>`;
+        const actTd = tr.lastChild;
+        const editBtn = document.createElement("button");
+        editBtn.className = "btn btn-sm";
+        editBtn.textContent = "Edit";
+        editBtn.style.marginRight = "6px";
+        editBtn.addEventListener("click", () => {
+          editMemoryId = m.id;
+          document.getElementById("memCategory").value = m.category;
+          document.getElementById("memKey").value = m.key;
+          document.getElementById("memValue").value = m.value;
+        });
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "btn btn-danger btn-sm";
+        delBtn.textContent = "Delete";
+        delBtn.addEventListener("click", () => {
+          state.memories = state.memories.filter(x => x.id !== m.id);
+          saveState();
+          renderMemories();
+        });
+
+        actTd.appendChild(editBtn);
+        actTd.appendChild(delBtn);
+        tbody.appendChild(tr);
+      });
+    }
+
+    document.getElementById("saveMemBtn").addEventListener("click", () => {
+      const category = document.getElementById("memCategory").value;
+      const key = document.getElementById("memKey").value.trim().toLowerCase();
+      const value = document.getElementById("memValue").value.trim();
+      if (!key || !value) return;
+
+      if (editMemoryId) {
+        const found = state.memories.find(x => x.id === editMemoryId);
+        if (found) { found.category = category; found.key = key; found.value = value; }
+        editMemoryId = null;
+      } else {
+        const dup = state.memories.find(x => x.category === category && x.key === key);
+        if (dup) dup.value = value;
+        else state.memories.push({ id: uid("mem"), category, key, value });
+      }
+      document.getElementById("memKey").value = "";
+      document.getElementById("memValue").value = "";
+      saveState();
+      renderMemories();
+      showToast("Memory saved.");
+    });
+
+    document.getElementById("clearMemFormBtn").addEventListener("click", () => {
+      editMemoryId = null;
+      document.getElementById("memKey").value = "";
+      document.getElementById("memValue").value = "";
+    });
+
+    // Settings & Backup
+    function fillSettingsForm() {
+      const s = state.settings;
+      document.getElementById("providerSelect").value = s.provider;
+      document.getElementById("modelInput").value = s.model;
+      document.getElementById("apiKeyInput").value = s.apiKey;
+      document.getElementById("baseUrlInput").value = s.baseUrl;
+      document.getElementById("personalitySelect").value = s.personality;
+      document.getElementById("themeSelect").value = s.theme;
+      document.getElementById("rateInput").value = s.rate;
+      document.getElementById("idleSecondsInput").value = s.idleSeconds;
+      document.getElementById("baseUrlField").style.display = s.provider === "openai_compatible" ? "block" : "none";
+    }
+
+    document.getElementById("providerSelect").addEventListener("change", (e) => {
+      document.getElementById("baseUrlField").style.display = e.target.value === "openai_compatible" ? "block" : "none";
+    });
+
+    document.getElementById("saveSettingsBtn").addEventListener("click", () => {
+      state.settings.provider = document.getElementById("providerSelect").value;
+      state.settings.model = document.getElementById("modelInput").value.trim() || "gemini-2.5-flash";
+      state.settings.apiKey = document.getElementById("apiKeyInput").value.trim();
+      state.settings.baseUrl = document.getElementById("baseUrlInput").value.trim() || "https://api.openai.com/v1";
+      state.settings.personality = document.getElementById("personalitySelect").value;
+      state.settings.theme = document.getElementById("themeSelect").value;
+      state.settings.rate = Math.max(0.5, Math.min(1.8, parseFloat(document.getElementById("rateInput").value) || 1.0));
+      state.settings.idleSeconds = Math.max(0, parseInt(document.getElementById("idleSecondsInput").value, 10) || 0);
+      applyTheme();
+      saveState();
+      showToast("Settings saved.");
+    });
+
+    document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      const exportData = { ...state, settings: { ...state.settings, apiKey: "" } };
+      const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "luna-ai-backup.json";
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Backup exported (API key excluded for safety).");
+    });
+
+    document.getElementById("clearHistoryBtn").addEventListener("click", () => {
+      const freshId = uid("conv");
+      state.conversations = [{ id: freshId, title: "New Chat", messages: [] }];
+      state.activeConvId = freshId;
+      saveState();
+      renderHistory();
+      renderMessages();
+      showToast("Chat history cleared.");
+    });
+
+    function updateStatusBar() {
+      const hasKey = Boolean(state.settings.apiKey);
+      document.getElementById("aiDot").className = `dot ${hasKey ? "" : "warn"}`;
+      document.getElementById("aiStatusText").textContent = hasKey ? "AI: Key Ready" : "AI: Add API Key in Settings";
+      document.getElementById("micStatusText").textContent = SpeechRec ? "Mic: Web Speech Ready" : "Mic: Unsupported Browser";
+      document.getElementById("voiceStatusText").textContent = state.settings.muted ? "Voice: Muted" : "Voice: Ready";
+      document.getElementById("modelStatusText").textContent = `Model: ${state.settings.model}`;
+      document.getElementById("muteBtn").textContent = state.settings.muted ? "Voice: Muted" : "Voice: On";
+    }
+
+    // Non-blocking idle nudge
+    setInterval(() => {
+      const thresh = Number(state.settings.idleSeconds) || 0;
+      if (!thresh || abortController || isListening) return;
+      idleSec += 1;
+      if (idleSec >= thresh && !idleSent) {
+        idleSent = true;
+        const name = state.memories.find(m => m.key === "name")?.value;
+        const nudge = `${name ? name + ", " : ""}taking a quiet break? Whenever you're ready, I'm right here.`;
+        const conv = currentConv();
+        conv.messages.push({ role: "assistant", content: nudge, time: nowTime() });
+        saveState();
+        renderMessages();
+        speakText(nudge);
+      }
+    }, 1000);
+
+    applyTheme();
+    renderHistory();
+    renderMessages();
+    updateStatusBar();
+  </script>
+</body>
+</html>
